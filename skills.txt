@@ -1,0 +1,8 @@
+python
+java
+sql
+docker
+git
+machine learning
+linear algebra
+c++

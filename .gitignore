@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.vscode/
+resume.txt
+job.txt
+practice.py
+test.py
+file.py
+version3.py
+version4.py
+version4_backup.py
