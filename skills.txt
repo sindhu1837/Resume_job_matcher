@@ -1,8 +1,104 @@
 python
 java
-sql
-docker
-git
-machine learning
-linear algebra
 c++
+c
+sql
+mysql
+postgresql
+mongodb
+sqlite
+git
+github
+docker
+kubernetes
+linux
+bash
+html
+css
+javascript
+typescript
+react
+react js
+node js
+flask
+django
+fastapi
+streamlit
+rest api
+rest apis
+api
+apis
+json
+machine learning
+deep learning
+ai
+nlp
+computer vision
+generative ai
+llm
+llms
+neural networks
+cnn
+rnn
+lstm
+transformers
+reinforcement learning
+supervised learning
+unsupervised learning
+classification
+regression
+clustering
+feature engineering
+model evaluation
+hyperparameter tuning
+data analysis
+data science
+data engineering
+data visualization
+data cleaning
+data structures
+algorithms
+dsa
+statistics
+probability
+linear algebra
+calculus
+pandas
+numpy
+matplotlib
+seaborn
+plotly
+scikit-learn
+xgboost
+tensorflow
+keras
+pytorch
+opencv
+nltk
+spacy
+hugging face
+langchain
+power bi
+tableau
+excel
+jupyter
+kaggle
+aws
+azure
+gcp
+cloud
+mlops
+ci cd
+oop
+dbms
+operating systems
+computer networks
+big data
+spark
+hadoop
+etl
+data warehousing
+web scraping
+problem solving
+communication
+teamwork

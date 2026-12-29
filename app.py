@@ -1,4 +1,5 @@
 import json
+import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 from pypdf import PdfReader
@@ -25,13 +26,13 @@ html { background: radial-gradient(circle at 20% 20%, #1e1b4b, #0b1020 60%) fixe
     border-color: #22D3EE !important;
     box-shadow: 0 0 12px rgba(34, 211, 238, 0.45);
 }
-.stButton > button {
+.stButton > button, .stDownloadButton > button {
     background: transparent !important;
     border: 1px solid #22D3EE !important;
     color: #22D3EE !important;
     border-radius: 12px !important;
 }
-.stButton > button:hover {
+.stButton > button:hover, .stDownloadButton > button:hover {
     background: rgba(34, 211, 238, 0.15) !important;
     box-shadow: 0 0 14px rgba(34, 211, 238, 0.5);
 }
@@ -115,59 +116,144 @@ components.html(
     height=0,
 )
 
-# ---------- your matcher logic ----------
+# ---------- matcher logic ----------
 known_skills = []
 file = open("skills.txt")
 for line in file:
     known_skills.append(line.strip().lower())
 file.close()
 
+synonyms = {
+    "ml": "machine learning",
+    "dl": "deep learning",
+    "powerbi": "power bi",
+    "sklearn": "scikit-learn",
+    "scikit learn": "scikit-learn",
+    "nodejs": "node js",
+    "reactjs": "react js",
+    "js": "javascript",
+    "artificial intelligence": "ai",
+    "natural language processing": "nlp",
+}
+
 def find_skills(text, known_skills):
-    for mark in [",", ":", ".", ";", "/"]:
+    for mark in [",", ":", ".", ";", "/", "(", ")"]:
         text = text.replace(mark, " ")
     words = text.split()
     padded = " " + " ".join(words) + " "
+    for short, full in synonyms.items():
+        padded = padded.replace(" " + short + " ", " " + full + " ")
     found = []
     for skill in known_skills:
         if " " + skill + " " in padded:
             found.append(skill)
     return found
 
+# ---------- reset ----------
+if "uploader_key" not in st.session_state:
+    st.session_state.uploader_key = 0
+
+def reset_all():
+    st.session_state.resume_paste = ""
+    st.session_state.job_paste = ""
+    st.session_state.result = None
+    st.session_state.uploader_key += 1
+
 # ---------- the page ----------
 st.title("🎯 Resume Job Matcher")
 
-resume_file = st.file_uploader("Upload your resume (.txt or .pdf)", type=["txt", "pdf"])
+resume_file = st.file_uploader(
+    "Upload your resume (.txt or .pdf)",
+    type=["txt", "pdf"],
+    key="resume_upload_" + str(st.session_state.uploader_key),
+)
+
+resume_text = ""
 if resume_file is not None:
     if resume_file.name.endswith(".pdf"):
-        reader = PdfReader(resume_file)
-        resume_text = ""
-        for page in reader.pages:
-            resume_text = resume_text + (page.extract_text() or "")
+        try:
+            reader = PdfReader(resume_file)
+            for page in reader.pages:
+                resume_text = resume_text + (page.extract_text() or "")
+        except Exception:
+            st.error("Sorry, I couldn't read that PDF. Try a .txt file or paste your resume below.")
+        if resume_text.strip() == "":
+            st.error("No text found in this PDF. It may be a scanned image. Try a .txt file or paste your resume below.")
     else:
-        resume_text = resume_file.read().decode("utf-8")
-else:
-    resume_text = st.text_area("Or paste your resume here")
+        try:
+            resume_text = resume_file.read().decode("utf-8")
+        except Exception:
+            st.error("Sorry, I couldn't read that file. Try saving it as UTF-8 text.")
 
-job_text = st.text_area("Paste the job description here")
+if resume_text.strip() == "":
+    resume_text = st.text_area("Or paste your resume here", key="resume_paste")
 
-if st.button("Check match"):
-    my_skills = find_skills(resume_text.lower(), known_skills)
-    job_skills = find_skills(job_text.lower(), known_skills)
+job_text = st.text_area("Paste the job description here", key="job_paste")
 
-    if len(job_skills) == 0:
-        st.write("No known skills found in the job description.")
+col_a, col_b = st.columns([1, 1])
+check = col_a.button("Check match")
+col_b.button("🔄 Reset", on_click=reset_all)
+
+if check:
+    if resume_text.strip() == "" or job_text.strip() == "":
+        st.session_state.result = None
+        st.warning("Please add both a resume and a job description.")
     else:
-        have = []
-        missing = []
-        for skill in job_skills:
-            if skill in my_skills:
-                have.append(skill)
-            else:
-                missing.append(skill)
-        score = len(have) / len(job_skills) * 100
-        st.success("✅ Skills I have: " + ", ".join(have))
-        st.warning("📚 Skills I need to learn: " + ", ".join(missing))
+        my_skills = find_skills(resume_text.lower(), known_skills)
+        job_skills = find_skills(job_text.lower(), known_skills)
+        if len(job_skills) == 0:
+            st.session_state.result = {"empty": True}
+        else:
+            have = []
+            missing = []
+            for skill in job_skills:
+                if skill in my_skills:
+                    have.append(skill)
+                else:
+                    missing.append(skill)
+            extra = []
+            for skill in my_skills:
+                if skill not in job_skills:
+                    extra.append(skill)
+            score = len(have) / len(job_skills) * 100
+            st.session_state.result = {
+                "empty": False,
+                "have": have,
+                "missing": missing,
+                "extra": extra,
+                "score": score,
+            }
+
+result = st.session_state.get("result")
+if result:
+    if result["empty"]:
+        st.info("No known skills found in the job description.")
+    else:
+        have = result["have"]
+        missing = result["missing"]
+        extra = result["extra"]
+        score = result["score"]
+
         st.metric("Match score", str(round(score, 1)) + " %")
         st.progress(int(score))
+
+        c1, c2, c3 = st.columns(3)
+        c1.success("✅ Matched (" + str(len(have)) + ")\n\n" + (", ".join(have) or "none"))
+        c2.warning("📚 To learn (" + str(len(missing)) + ")\n\n" + (", ".join(missing) or "none"))
+        c3.info("➕ Extra in your resume (" + str(len(extra)) + ")\n\n" + (", ".join(extra) or "none"))
+
+        chart_data = pd.DataFrame(
+            {"Skills": [len(have), len(missing), len(extra)]},
+            index=["Matched", "To learn", "Extra"],
+        )
+        st.bar_chart(chart_data)
+
+        report = "RESUME JOB MATCHER REPORT\n"
+        report = report + "Match score: " + str(round(score, 1)) + " %\n\n"
+        report = report + "Matched skills: " + (", ".join(have) or "none") + "\n"
+        report = report + "Skills to learn: " + (", ".join(missing) or "none") + "\n"
+        report = report + "Extra skills in your resume: " + (", ".join(extra) or "none") + "\n"
+        st.download_button("⬇️ Download report", report, file_name="match_report.txt")
+
         if score == 100:
             st.balloons()
